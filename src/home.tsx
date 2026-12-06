@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, BadgePercent, ChevronLeft, ChevronRight, Flame, PackageCheck, Sparkles, Star, Tag, Truck, Zap } from 'lucide-react'
 import { asset, brands, categories, deals, number, photo, products } from './catalog'
 import { useShop } from './store'
 import { ProductStrip, SectionTitle } from './ui'
+
+const motionFeatures = () => import('./motion-features').then(module => module.default)
 
 const hero = [
   ['جشنواره کالای دیجیتال', 'صدای خوب،', 'انتخاب بهتر.', 'هدفون، گجت و لوازم جانبی برای هر روز؛ با قیمت‌های جشنواره‌ای.', 'مشاهده پیشنهادها', '/category/accessories', 'hero'],
@@ -39,7 +41,7 @@ function Hero() {
     return () => clearInterval(id)
   }, [pause, playing, reduce])
   return <section className={'hero slide-' + index} aria-label="جشنواره‌ها" onPointerEnter={() => setPause(true)} onPointerLeave={() => setPause(false)} onFocus={() => setPause(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPause(false) }}>
-    <LazyMotion features={domAnimation}><AnimatePresence initial={false}>
+    <LazyMotion features={motionFeatures}><AnimatePresence initial={false}>
       <m.picture className="hero-art" key={file} initial={{ opacity: reduce ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: reduce ? 1 : 0 }} transition={{ duration: reduce ? 0 : .35 }}>
         <source media="(max-width: 650px)" srcSet={asset('media/' + file + '-mobile.webp')}/>
         <img src={asset('media/' + file + '.webp')} alt="" fetchPriority={index === 0 ? 'high' : 'auto'} width="1600" height="760"/>
@@ -99,24 +101,48 @@ function Banners({ from, to }: { from: number; to: number }) {
 export function Brands() {
   return <div className="brands">{brands.map(brand => <Link to={'/products?brand=' + brand} key={brand} dir="ltr">{brand}<span>.</span></Link>)}</div>
 }
+function Deferred({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const target = box.current
+    if (!target || !('IntersectionObserver' in window)) { setVisible(true); return }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect() }
+    }, { rootMargin: '360px 0px' })
+    observer.observe(target)
+    const fallback = window.setTimeout(() => setVisible(true), 2800)
+    function revealOnTab(event: KeyboardEvent) {
+      if (event.key === 'Tab') setVisible(true)
+    }
+    window.addEventListener('keydown', revealOnTab)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(fallback)
+      window.removeEventListener('keydown', revealOnTab)
+    }
+  }, [])
+  return <div ref={box} className={visible ? undefined : 'deferred'}>{visible && children}</div>
+}
+
 export default function HomePage() {
   const recent = useShop(state => state.recent)
   return <div className="wrap home-page">
     <Hero/>
     <nav className="shortcuts" aria-label="میانبرهای فروشگاه">{shortcuts.map(([Icon, title, url, color]) => <Link key={title} to={url}><span className={color}><Icon size={25} strokeWidth={1.8}/></span><b>{title}</b></Link>)}</nav>
     <FlashSale/>
-    <section className="home-section"><SectionTitle title="خرید بر اساس دسته‌بندی" link="/products"/>
+    <Deferred><section className="home-section"><SectionTitle title="خرید بر اساس دسته‌بندی" link="/products"/>
       <div className="categories">{categories.map(category => <Link key={category.id} to={'/category/' + category.id}><span style={{ backgroundColor: category.color }}><img src={photo(category.image)} alt="" loading="lazy" width="180" height="180"/></span><b>{category.name}</b></Link>)}</div>
-    </section>
-    <Banners from={0} to={2}/>
-    <section className="home-section"><SectionTitle title="پرفروش‌ترین‌ها" icon={<Flame size={24}/>} link="/products?sort=popular"/><ProductStrip ids={[13, 16, 25, 1, 31, 20, 7]}/></section>
-    <Banners from={2} to={6}/>
-    <section className="home-section"><SectionTitle title="تازه‌رسیده‌ها" icon={<Sparkles size={23}/>} link="/products?sort=new"/><ProductStrip ids={products.slice(-7).reverse().map(product => product.id)}/></section>
-    <section className="home-section"><SectionTitle title="پیشنهاد خرید نووا" icon={<PackageCheck size={22}/>} link="/products?sort=price-asc"/><ProductStrip ids={[15, 17, 18, 19, 26, 28, 32]}/></section>
-    <Banners from={6} to={8}/>
-    <section className="home-section"><SectionTitle title="گیمینگ" link="/category/gaming"/><ProductStrip ids={[19, 20, 21, 22, 23, 24]}/></section>
-    <section className="home-section"><SectionTitle title="دنیای دیجیتال" link="/category/accessories"/><ProductStrip ids={[1, 4, 7, 11, 13, 14]}/></section>
+    </section></Deferred>
+    <Deferred><Banners from={0} to={2}/></Deferred>
+    <Deferred><section className="home-section"><SectionTitle title="پرفروش‌ترین‌ها" icon={<Flame size={24}/>} link="/products?sort=popular"/><ProductStrip ids={[13, 16, 25, 1, 31, 20, 7]}/></section></Deferred>
+    <Deferred><Banners from={2} to={6}/></Deferred>
+    <Deferred><section className="home-section"><SectionTitle title="تازه‌رسیده‌ها" icon={<Sparkles size={23}/>} link="/products?sort=new"/><ProductStrip ids={products.slice(-7).reverse().map(product => product.id)}/></section></Deferred>
+    <Deferred><section className="home-section"><SectionTitle title="پیشنهاد خرید نووا" icon={<PackageCheck size={22}/>} link="/products?sort=price-asc"/><ProductStrip ids={[15, 17, 18, 19, 26, 28, 32]}/></section></Deferred>
+    <Deferred><Banners from={6} to={8}/></Deferred>
+    <Deferred><section className="home-section"><SectionTitle title="گیمینگ" link="/category/gaming"/><ProductStrip ids={[19, 20, 21, 22, 23, 24]}/></section></Deferred>
+    <Deferred><section className="home-section"><SectionTitle title="دنیای دیجیتال" link="/category/accessories"/><ProductStrip ids={[1, 4, 7, 11, 13, 14]}/></section></Deferred>
     {recent.length > 0 && <section className="home-section"><SectionTitle title="بازدیدهای اخیر"/><ProductStrip ids={recent}/></section>}
-    <section className="home-section brand-section"><SectionTitle title="برندهای محبوب" link="/brands"/><Brands/></section>
+    <Deferred><section className="home-section brand-section"><SectionTitle title="برندهای محبوب" link="/brands"/><Brands/></section></Deferred>
   </div>
 }

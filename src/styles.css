@@ -390,3 +390,5 @@ legend{font-weight:850;font-size:.89rem}
 }
 @media(max-width:360px){.hero{min-height:326px}.product-buy{gap:2px}.add.icon{min-height:28px;width:28px}.product-buy .price b{font-size:.85rem}.flash h2{font-size:.82rem}.flash-intro a{font-size:.61rem}.catalog-toolbar>span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.deferred{min-height:240px}

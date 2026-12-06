@@ -15,5 +15,5 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(request).catch(() => caches.open(cacheName).then(cache => cache.match('./index.html'))))
     return
   }
-  event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(request)) || fetch(request)))
+  event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(request, { ignoreVary: true })) || fetch(request)))
 })
